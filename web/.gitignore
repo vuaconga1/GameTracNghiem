@@ -72,3 +72,6 @@ tmp_*/
 _archives/*
 !_archives/README.md
 archives/
+
+.vercel
+.env*
