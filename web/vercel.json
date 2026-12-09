@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/access-report",
       "schedule": "0 2 * * 2"
+    },
+    {
+      "path": "/api/cron/sync-roster-ielts",
+      "schedule": "30 3 * * *"
     }
   ]
 }
