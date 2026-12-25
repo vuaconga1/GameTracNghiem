@@ -135,6 +135,13 @@ describe('classHomework links/labels', () => {
     expect(
       homeworkPlayHref({ courseId: 'c1', gameKey: 'quiz', skillId: 'reading' })
     ).toBe('/games/quiz/c1?skill=reading');
+    expect(
+      homeworkPlayHref({
+        courseId: 'c1',
+        gameKey: 'grammar::W Exercise 14',
+        skillId: 'writing',
+      })
+    ).toBe('/games/grammar/c1?skill=writing&exercise=W+Exercise+14');
   });
 
   it('sends skill-only homework to the unit skill page', () => {

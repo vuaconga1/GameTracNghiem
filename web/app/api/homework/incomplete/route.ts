@@ -8,13 +8,16 @@ import {
   computeMultiGameAssignmentProgress,
   courseKeysForAssignment,
   homeworkPlayHref,
+  parseHomeworkActivityKey,
   type ExperienceGrantSnapshot,
 } from '@/lib/classHomework';
 import {
+  emptyHomeworkContentIndex,
   loadHomeworkContentIndex,
   loadHomeworkCourses,
   questionCountForGameSkill,
-  resolveHomeworkPlayTarget,
+  resolveHomeworkCompletionTarget,
+  resolveHomeworkHrefTarget,
 } from '@/lib/homeworkContent';
 import { formatVnDateTime } from '@/lib/vnDateTime';
 import { prisma } from '@/lib/db';
@@ -62,19 +65,26 @@ export async function GET() {
     }
 
     const courseIds = [...new Set(assignments.map((a) => a.courseId))];
-    const [contentIndex, courses] = await Promise.all([
-      loadHomeworkContentIndex(courseIds),
-      loadHomeworkCourses(courseIds),
-    ]);
+    let contentIndex = emptyHomeworkContentIndex();
+    let courses: Awaited<ReturnType<typeof loadHomeworkCourses>> = [];
+    try {
+      [contentIndex, courses] = await Promise.all([
+        loadHomeworkContentIndex(courseIds),
+        loadHomeworkCourses(courseIds),
+      ]);
+    } catch {
+      contentIndex = emptyHomeworkContentIndex();
+      courses = [];
+    }
     const courseById = new Map(courses.map((course) => [course.id, course]));
 
     const resolved = assignments.map((assignment) => {
-      const target = resolveHomeworkPlayTarget(
+      const course = courseById.get(assignment.courseId);
+      return {
         assignment,
-        courseById.get(assignment.courseId),
-        contentIndex
-      );
-      return { assignment, target };
+        completion: resolveHomeworkCompletionTarget(assignment, course, contentIndex),
+        hrefTarget: resolveHomeworkHrefTarget(assignment, course, contentIndex),
+      };
     });
 
     const courseKeySet = new Set<string>();
@@ -85,7 +95,13 @@ export async function GET() {
     }
 
     const grantGames = [
-      ...new Set(resolved.flatMap(({ target }) => target.gameKeys).filter(Boolean)),
+      ...new Set(
+        resolved.flatMap(({ assignment, completion }) =>
+          completion.kind === 'skill'
+            ? completion.gameKeys
+            : [parseHomeworkActivityKey(assignment.gameKey).gameKey]
+        ).filter(Boolean)
+      ),
     ];
 
     const grants = grantGames.length
@@ -108,7 +124,7 @@ export async function GET() {
     const classNameById = new Map(memberships.map((m) => [m.classId, m.class.name]));
 
     const incomplete = [];
-    for (const { assignment, target } of resolved) {
+    for (const { assignment, completion, hrefTarget } of resolved) {
       const keys = courseKeysForAssignment(assignment.courseName, assignment.levelName);
       const grantsForGame = (gameKey: string): ExperienceGrantSnapshot[] =>
         grants
@@ -120,21 +136,21 @@ export async function GET() {
           }));
 
       const progress =
-        target.kind === 'skill'
+        completion.kind === 'skill'
           ? computeMultiGameAssignmentProgress({
-              games: target.gameKeys.map((gameKey) => ({
+              games: completion.gameKeys.map((gameKey) => ({
                 grants: grantsForGame(gameKey),
                 totalQuestions: questionCountForGameSkill(
                   contentIndex,
                   assignment.courseId,
                   gameKey,
-                  target.skillId
+                  completion.skillId
                 ),
               })),
               deadlineAt: assignment.deadlineAt,
             })
           : computeAssignmentProgress({
-              grants: grantsForGame(assignment.gameKey),
+              grants: grantsForGame(completion.gameKey),
               totalQuestions: questionCountForGameSkill(
                 contentIndex,
                 assignment.courseId,
@@ -148,12 +164,12 @@ export async function GET() {
 
       const href = homeworkPlayHref({
         courseId: assignment.courseId,
-        gameKey: target.kind === 'skill' ? '' : target.gameKey,
-        skillId: target.skillId,
+        gameKey: hrefTarget.gameKey,
+        skillId: hrefTarget.skillId,
       });
       if (!href) continue;
 
-      const gameLabel = target.kind === 'skill' ? '' : assignment.gameLabel;
+      const gameLabel = completion.kind === 'skill' ? '' : assignment.gameLabel;
       incomplete.push({
         assignmentId: assignment.id,
         classId: assignment.classId,

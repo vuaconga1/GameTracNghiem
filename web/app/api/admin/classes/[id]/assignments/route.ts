@@ -3,12 +3,13 @@ import { adminErrorResponse } from '@/lib/admin/http';
 import { requireClassAccess } from '@/lib/classAccess';
 import { notArchived } from '@/lib/admin/notArchived';
 import {
-  gameLabelForKey,
+  parseHomeworkActivityKey,
   skillLabelForId,
 } from '@/lib/classHomework';
 import { ALL_GAME_KEYS } from '@/lib/gameCatalog';
 import {
   gameHasPlayableContent,
+  labelForHomeworkActivity,
   loadHomeworkContentIndex,
   playableGameKeysForSkill,
 } from '@/lib/homeworkContent';
@@ -78,7 +79,7 @@ export async function POST(req: Request, { params }: Params) {
           { status: 400 }
         );
       }
-      if (gameKey && !ALL_GAME_KEYS.includes(gameKey)) {
+      if (gameKey && !ALL_GAME_KEYS.includes(parseHomeworkActivityKey(gameKey).gameKey)) {
         return Response.json(
           { success: false, message: `Game không hợp lệ: ${gameKey}` },
           { status: 400 }
@@ -119,7 +120,7 @@ export async function POST(req: Request, { params }: Params) {
           return Response.json(
             {
               success: false,
-              message: `Game không có nội dung trong unit này: ${gameLabelForKey(item.gameKey)}`,
+              message: `Game không có nội dung trong unit này: ${labelForHomeworkActivity(course, item.gameKey, item.skillId, index)}`,
             },
             { status: 400 }
           );
@@ -144,7 +145,9 @@ export async function POST(req: Request, { params }: Params) {
         deadlineAt: item.deadlineAt,
         levelName: course.levelName,
         courseName: course.name,
-        gameLabel: item.gameKey ? gameLabelForKey(item.gameKey) : '',
+        gameLabel: item.gameKey
+          ? labelForHomeworkActivity(course, item.gameKey, item.skillId, index)
+          : '',
         skillLabel: skillLabelForId(item.skillId),
       });
     }

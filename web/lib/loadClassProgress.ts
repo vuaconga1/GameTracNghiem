@@ -5,6 +5,7 @@ import {
   computeMultiGameAssignmentProgress,
   courseKeysForAssignment,
   gameLabelForKey,
+  parseHomeworkActivityKey,
   type ExperienceGrantSnapshot,
 } from '@/lib/classHomework';
 import { notArchived } from '@/lib/admin/notArchived';
@@ -12,8 +13,8 @@ import {
   loadHomeworkContentIndex,
   loadHomeworkCourses,
   questionCountForGameSkill,
-  resolveHomeworkPlayTarget,
-  totalQuestionsForTarget,
+  resolveHomeworkCompletionTarget,
+  totalQuestionsForCompletion,
 } from '@/lib/homeworkContent';
 
 type MemberUser = {
@@ -77,12 +78,18 @@ export async function loadClassProgress(classId: string) {
 
   const resolved = assignmentRows.map((assignment) => {
     const course = courseById.get(assignment.courseId);
-    const target = resolveHomeworkPlayTarget(assignment, course, contentIndex);
-    return { assignment, target };
+    const completion = resolveHomeworkCompletionTarget(assignment, course, contentIndex);
+    return { assignment, completion };
   });
 
   const grantGames = [
-    ...new Set(resolved.flatMap(({ target }) => target.gameKeys).filter(Boolean)),
+    ...new Set(
+      resolved.flatMap(({ assignment, completion }) =>
+        completion.kind === 'skill'
+          ? completion.gameKeys
+          : [parseHomeworkActivityKey(assignment.gameKey).gameKey]
+      ).filter(Boolean)
+    ),
   ];
 
   const courseKeySet = new Set<string>();
@@ -112,14 +119,17 @@ export async function loadClassProgress(classId: string) {
 
   return {
     members: memberUsers,
-    assignments: resolved.map(({ assignment, target }) => {
-      const totalQuestions = totalQuestionsForTarget(
+    assignments: resolved.map(({ assignment, completion }) => {
+      const totalQuestions = totalQuestionsForCompletion(
         assignment.courseId,
-        target,
-        contentIndex
+        completion,
+        contentIndex,
+        assignment.gameKey
       );
       const gameLabel =
-        target.kind === 'skill' ? '' : assignment.gameLabel || gameLabelForKey(assignment.gameKey);
+        completion.kind === 'skill'
+          ? ''
+          : assignment.gameLabel || gameLabelForKey(assignment.gameKey);
       return {
         id: assignment.id,
         courseId: assignment.courseId,
@@ -154,21 +164,21 @@ export async function loadClassProgress(classId: string) {
               }));
 
           const progress =
-            target.kind === 'skill'
+            completion.kind === 'skill'
               ? computeMultiGameAssignmentProgress({
-                  games: target.gameKeys.map((gameKey) => ({
+                  games: completion.gameKeys.map((gameKey) => ({
                     grants: grantsForGame(gameKey),
                     totalQuestions: questionCountForGameSkill(
                       contentIndex,
                       assignment.courseId,
                       gameKey,
-                      target.skillId
+                      completion.skillId
                     ),
                   })),
                   deadlineAt: assignment.deadlineAt,
                 })
               : computeAssignmentProgress({
-                  grants: grantsForGame(assignment.gameKey),
+                  grants: grantsForGame(completion.gameKey),
                   totalQuestions,
                   deadlineAt: assignment.deadlineAt,
                 });

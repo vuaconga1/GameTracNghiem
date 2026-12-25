@@ -23,12 +23,42 @@ export type AssignmentProgressRow = {
   isLate: boolean | null;
 };
 
+export const HOMEWORK_ACTIVITY_SEP = '::';
+
+export function parseHomeworkActivityKey(raw: string | null | undefined): {
+  activityKey: string;
+  gameKey: string;
+  exerciseKey: string;
+} {
+  const value = String(raw || '').trim();
+  const sep = value.indexOf(HOMEWORK_ACTIVITY_SEP);
+  if (sep <= 0) {
+    return { activityKey: value, gameKey: value, exerciseKey: '' };
+  }
+  return {
+    activityKey: value,
+    gameKey: value.slice(0, sep).trim(),
+    exerciseKey: value.slice(sep + HOMEWORK_ACTIVITY_SEP.length).trim(),
+  };
+}
+
+export function encodeHomeworkActivityKey(
+  gameKey: string,
+  exerciseKey?: string | null
+): string {
+  const game = String(gameKey || '').trim();
+  const exercise = String(exerciseKey || '').trim();
+  return exercise ? `${game}${HOMEWORK_ACTIVITY_SEP}${exercise}` : game;
+}
+
 export function gameLabelForKey(gameKey: string): string {
-  return GAME_CATALOG.find((game) => game.key === gameKey)?.label || gameKey;
+  const { gameKey: baseKey } = parseHomeworkActivityKey(gameKey);
+  return GAME_CATALOG.find((game) => game.key === baseKey)?.label || gameKey;
 }
 
 export function gameSlugForKey(gameKey: string): string | null {
-  return GAME_CATALOG.find((game) => game.key === gameKey)?.slug || null;
+  const { gameKey: baseKey } = parseHomeworkActivityKey(gameKey);
+  return GAME_CATALOG.find((game) => game.key === baseKey)?.slug || null;
 }
 
 export function skillLabelForId(skillId: string | null | undefined): string | null {
@@ -53,7 +83,7 @@ export function homeworkPlayHref(params: {
   gameKey?: string | null;
   skillId?: string | null;
 }): string | null {
-  const gameKey = String(params.gameKey || '').trim();
+  const { gameKey, exerciseKey } = parseHomeworkActivityKey(params.gameKey);
   if (!gameKey) {
     if (params.skillId && isSkillId(params.skillId)) {
       return `/courses/${params.courseId}?skill=${params.skillId}`;
@@ -63,10 +93,13 @@ export function homeworkPlayHref(params: {
   const slug = gameSlugForKey(gameKey);
   if (!slug) return null;
   const base = `/games/${slug}/${params.courseId}`;
+  const search = new URLSearchParams();
   if (params.skillId && isSkillId(params.skillId)) {
-    return `${base}?skill=${params.skillId as SkillId}`;
+    search.set('skill', params.skillId as SkillId);
   }
-  return base;
+  if (exerciseKey) search.set('exercise', exerciseKey);
+  const query = search.toString();
+  return query ? `${base}?${query}` : base;
 }
 
 /** Whole-skill homework is done only after every playable game in that skill is attempted. */
