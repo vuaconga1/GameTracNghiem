@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const findUnique = vi.fn();
+const findMany = vi.fn();
 const create = vi.fn();
 const update = vi.fn();
 
 vi.mock('./db', () => ({
   prisma: {
     user: {
-      findUnique: (...args: unknown[]) => findUnique(...args),
+      findMany: (...args: unknown[]) => findMany(...args),
       create: (...args: unknown[]) => create(...args),
       update: (...args: unknown[]) => update(...args),
     },
@@ -21,7 +21,7 @@ vi.mock('./auth', () => ({
 describe('portalSso', () => {
   beforeEach(() => {
     process.env.PORTAL_SSO_SECRET = 'test-portal-sso-secret-32chars!!';
-    findUnique.mockReset();
+    findMany.mockReset();
     create.mockReset();
     update.mockReset();
   });
@@ -52,7 +52,7 @@ describe('portalSso', () => {
   });
 
   it('creates a new student on first SSO', async () => {
-    findUnique.mockResolvedValue(null);
+    findMany.mockResolvedValue([]);
     create.mockResolvedValue({
       id: 'u1',
       username: 'WeWIN01-HV-1602',
@@ -84,13 +84,15 @@ describe('portalSso', () => {
   });
 
   it('updates existing student name but keeps password', async () => {
-    findUnique.mockResolvedValue({
-      id: 'u1',
-      username: 'WeWIN01-HV-1602',
-      displayName: 'Old',
-      role: 'WewinStudent',
-      archivedAt: null,
-    });
+    findMany.mockResolvedValue([
+      {
+        id: 'u1',
+        username: 'WeWIN01-HV-1602',
+        displayName: 'Old',
+        role: 'WewinStudent',
+        archivedAt: null,
+      },
+    ]);
     update.mockResolvedValue({
       id: 'u1',
       username: 'WeWIN01-HV-1602',
@@ -118,12 +120,14 @@ describe('portalSso', () => {
   });
 
   it('refuses SSO into admin username', async () => {
-    findUnique.mockResolvedValue({
-      id: 'a1',
-      username: 'admin',
-      role: 'admin',
-      archivedAt: null,
-    });
+    findMany.mockResolvedValue([
+      {
+        id: 'a1',
+        username: 'admin',
+        role: 'admin',
+        archivedAt: null,
+      },
+    ]);
 
     const { upsertPortalStudent } = await import('./portalSso');
     await expect(

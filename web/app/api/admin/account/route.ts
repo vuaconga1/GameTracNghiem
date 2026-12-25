@@ -6,6 +6,7 @@ import {
 import { adminErrorResponse } from '@/lib/admin/http';
 import { notArchived } from '@/lib/admin/notArchived';
 import { prisma } from '@/lib/db';
+import { findUsernameConflict } from '@/lib/findUserByUsername';
 import { setSessionCookie } from '@/lib/session';
 
 /** Matches admin user create: non-empty password is enough. */
@@ -70,11 +71,8 @@ export async function PATCH(req: Request) {
     }
 
     if (usernameChanged) {
-      const taken = await prisma.user.findUnique({
-        where: { username: newUsernameRaw },
-        select: { id: true },
-      });
-      if (taken && taken.id !== user.id) {
+      const taken = await findUsernameConflict(newUsernameRaw, user.id);
+      if (taken) {
         return Response.json(
           { success: false, message: 'Username đã được người khác sử dụng' },
           { status: 400 }

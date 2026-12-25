@@ -5,10 +5,17 @@ import { notArchived } from '@/lib/admin/notArchived';
 import {
   assignmentDisplayTitle,
   computeAssignmentProgress,
+  computeMultiGameAssignmentProgress,
   courseKeysForAssignment,
   homeworkPlayHref,
   type ExperienceGrantSnapshot,
 } from '@/lib/classHomework';
+import {
+  loadHomeworkContentIndex,
+  loadHomeworkCourses,
+  questionCountForGameSkill,
+  resolveHomeworkPlayTarget,
+} from '@/lib/homeworkContent';
 import { formatVnDateTime } from '@/lib/vnDateTime';
 import { prisma } from '@/lib/db';
 import { isStudentAccountRole, normalizeUserRole } from '@/lib/userRoles';
@@ -54,6 +61,22 @@ export async function GET() {
       return NextResponse.json({ success: true, items: [], count: 0 });
     }
 
+    const courseIds = [...new Set(assignments.map((a) => a.courseId))];
+    const [contentIndex, courses] = await Promise.all([
+      loadHomeworkContentIndex(courseIds),
+      loadHomeworkCourses(courseIds),
+    ]);
+    const courseById = new Map(courses.map((course) => [course.id, course]));
+
+    const resolved = assignments.map((assignment) => {
+      const target = resolveHomeworkPlayTarget(
+        assignment,
+        courseById.get(assignment.courseId),
+        contentIndex
+      );
+      return { assignment, target };
+    });
+
     const courseKeySet = new Set<string>();
     for (const a of assignments) {
       for (const key of courseKeysForAssignment(a.courseName, a.levelName)) {
@@ -61,74 +84,87 @@ export async function GET() {
       }
     }
 
-    const grants = await prisma.experienceGrant.findMany({
-      where: {
-        userId: session.userId,
-        course: { in: [...courseKeySet] },
-        game: { in: [...new Set(assignments.map((a) => a.gameKey))] },
-      },
-      select: {
-        course: true,
-        game: true,
-        correctCount: true,
-        answeredCount: true,
-        createdAt: true,
-      },
-    });
+    const grantGames = [
+      ...new Set(resolved.flatMap(({ target }) => target.gameKeys).filter(Boolean)),
+    ];
 
-    const questionCounts = await prisma.question.groupBy({
-      by: ['courseId', 'game'],
-      where: {
-        courseId: { in: [...new Set(assignments.map((a) => a.courseId))] },
-        active: true,
-        archivedAt: null,
-      },
-      _count: { _all: true },
-    });
-    const questionCountMap = new Map(
-      questionCounts.map((row) => [`${row.courseId}|${row.game}`, row._count._all])
-    );
+    const grants = grantGames.length
+      ? await prisma.experienceGrant.findMany({
+          where: {
+            userId: session.userId,
+            course: { in: [...courseKeySet] },
+            game: { in: grantGames },
+          },
+          select: {
+            course: true,
+            game: true,
+            correctCount: true,
+            answeredCount: true,
+            createdAt: true,
+          },
+        })
+      : [];
 
     const classNameById = new Map(memberships.map((m) => [m.classId, m.class.name]));
 
     const incomplete = [];
-    for (const assignment of assignments) {
+    for (const { assignment, target } of resolved) {
       const keys = courseKeysForAssignment(assignment.courseName, assignment.levelName);
-      const matching: ExperienceGrantSnapshot[] = grants
-        .filter((g) => g.game === assignment.gameKey && keys.includes(g.course))
-        .map((g) => ({
-          correctCount: g.correctCount,
-          answeredCount: g.answeredCount,
-          createdAt: g.createdAt,
-        }));
+      const grantsForGame = (gameKey: string): ExperienceGrantSnapshot[] =>
+        grants
+          .filter((g) => g.game === gameKey && keys.includes(g.course))
+          .map((g) => ({
+            correctCount: g.correctCount,
+            answeredCount: g.answeredCount,
+            createdAt: g.createdAt,
+          }));
 
-      const progress = computeAssignmentProgress({
-        grants: matching,
-        totalQuestions:
-          questionCountMap.get(`${assignment.courseId}|${assignment.gameKey}`) || 0,
-        deadlineAt: assignment.deadlineAt,
-      });
+      const progress =
+        target.kind === 'skill'
+          ? computeMultiGameAssignmentProgress({
+              games: target.gameKeys.map((gameKey) => ({
+                grants: grantsForGame(gameKey),
+                totalQuestions: questionCountForGameSkill(
+                  contentIndex,
+                  assignment.courseId,
+                  gameKey,
+                  target.skillId
+                ),
+              })),
+              deadlineAt: assignment.deadlineAt,
+            })
+          : computeAssignmentProgress({
+              grants: grantsForGame(assignment.gameKey),
+              totalQuestions: questionCountForGameSkill(
+                contentIndex,
+                assignment.courseId,
+                assignment.gameKey,
+                assignment.skillId
+              ),
+              deadlineAt: assignment.deadlineAt,
+            });
 
       if (progress.status === 'done') continue;
 
       const href = homeworkPlayHref({
         courseId: assignment.courseId,
-        gameKey: assignment.gameKey,
-        skillId: assignment.skillId,
+        gameKey: target.kind === 'skill' ? '' : target.gameKey,
+        skillId: target.skillId,
       });
       if (!href) continue;
 
+      const gameLabel = target.kind === 'skill' ? '' : assignment.gameLabel;
       incomplete.push({
         assignmentId: assignment.id,
         classId: assignment.classId,
         className: classNameById.get(assignment.classId) || '',
         title: assignmentDisplayTitle({
           courseName: assignment.courseName,
-          gameLabel: assignment.gameLabel,
+          gameLabel,
           skillLabel: assignment.skillLabel,
         }),
         courseName: assignment.courseName,
-        gameLabel: assignment.gameLabel,
+        gameLabel,
         skillLabel: assignment.skillLabel,
         levelName: assignment.levelName,
         deadlineAt: assignment.deadlineAt.toISOString(),

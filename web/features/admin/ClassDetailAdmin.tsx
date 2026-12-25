@@ -46,6 +46,7 @@ type ProgressRow = {
 
 type ProgressAssignment = Assignment & {
   totalQuestions?: number;
+  displayTitle?: string;
   rows: ProgressRow[];
 };
 
@@ -298,7 +299,11 @@ export function ClassDetailAdmin({
   async function submitAssignments(event: React.FormEvent) {
     event.preventDefault();
     const payload = drafts
-      .filter((d) => d.courseId && d.gameKey && d.deadlineAt)
+      .filter((d) => {
+        if (!d.courseId || !d.deadlineAt || !d.skillId) return false;
+        if (d.skillId === '__other__') return Boolean(d.gameKey);
+        return true;
+      })
       .map((d) => ({
         courseId: d.courseId,
         gameKey: d.gameKey,
@@ -307,7 +312,7 @@ export function ClassDetailAdmin({
       }));
 
     if (!payload.length) {
-      setError('Chọn ít nhất một bài tập đầy đủ (unit → phần → game → hạn nộp)');
+      setError('Chọn ít nhất một bài tập đầy đủ (unit → phần → hạn nộp). Game không bắt buộc.');
       return;
     }
 
@@ -641,7 +646,9 @@ export function ClassDetailAdmin({
                             updateDraft(draft.key, { gameKey: e.target.value })
                           }
                         >
-                          <option value="">Chọn…</option>
+                          <option value="">
+                            {draft.skillId === '__other__' ? 'Chọn…' : 'Tất cả game'}
+                          </option>
                           {games.map((g) => (
                             <option key={g.key} value={g.key}>
                               {g.label}
@@ -742,11 +749,12 @@ export function ClassDetailAdmin({
               progress.map((block) => (
                 <div key={block.id} style={{ marginBottom: 22 }}>
                   <h3 style={{ marginBottom: 6 }}>
-                    {assignmentDisplayTitle({
-                      courseName: block.courseName,
-                      gameLabel: block.gameLabel,
-                      skillLabel: block.skillLabel,
-                    })}
+                    {block.displayTitle ||
+                      assignmentDisplayTitle({
+                        courseName: block.courseName,
+                        gameLabel: block.gameLabel,
+                        skillLabel: block.skillLabel,
+                      })}
                   </h3>
                   <p className="muted" style={{ marginTop: 0 }}>
                     Hạn nộp: {formatVnDateTime(block.deadlineAt)}

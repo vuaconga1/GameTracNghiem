@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assignmentDisplayTitle,
   computeAssignmentProgress,
+  computeMultiGameAssignmentProgress,
   homeworkPlayHref,
   pickBestGrant,
   scoreOutOf10,
@@ -64,6 +65,56 @@ describe('classHomework scoring', () => {
     expect(onTime.statusLabel).toBe('Đã làm');
   });
 
+  it('marks skill homework done only after every game is attempted', () => {
+    const deadline = new Date('2026-09-10T17:00:00+07:00');
+    const pending = computeMultiGameAssignmentProgress({
+      games: [
+        {
+          grants: [
+            {
+              correctCount: 10,
+              answeredCount: 10,
+              createdAt: new Date('2026-09-09T10:00:00+07:00'),
+            },
+          ],
+          totalQuestions: 10,
+        },
+        { grants: [], totalQuestions: 8 },
+      ],
+      deadlineAt: deadline,
+    });
+    expect(pending.status).toBe('pending');
+
+    const done = computeMultiGameAssignmentProgress({
+      games: [
+        {
+          grants: [
+            {
+              correctCount: 10,
+              answeredCount: 10,
+              createdAt: new Date('2026-09-09T10:00:00+07:00'),
+            },
+          ],
+          totalQuestions: 10,
+        },
+        {
+          grants: [
+            {
+              correctCount: 6,
+              answeredCount: 8,
+              createdAt: new Date('2026-09-10T18:00:00+07:00'),
+            },
+          ],
+          totalQuestions: 8,
+        },
+      ],
+      deadlineAt: deadline,
+    });
+    expect(done.status).toBe('done');
+    expect(done.correctDisplay).toBe('16/18');
+    expect(done.isLate).toBe(true);
+  });
+
   it('returns pending when no grants', () => {
     const row = computeAssignmentProgress({
       grants: [],
@@ -86,6 +137,12 @@ describe('classHomework links/labels', () => {
     ).toBe('/games/quiz/c1?skill=reading');
   });
 
+  it('sends skill-only homework to the unit skill page', () => {
+    expect(homeworkPlayHref({ courseId: 'c1', skillId: 'writing' })).toBe(
+      '/courses/c1?skill=writing'
+    );
+  });
+
   it('formats assignment titles', () => {
     expect(
       assignmentDisplayTitle({
@@ -94,6 +151,13 @@ describe('classHomework links/labels', () => {
         skillLabel: 'Đọc',
       })
     ).toBe('Unit 5 → Đọc · Sắp xếp từ');
+    expect(
+      assignmentDisplayTitle({
+        courseName: 'Unit 4',
+        gameLabel: '',
+        skillLabel: 'Viết',
+      })
+    ).toBe('Unit 4 → Viết');
   });
 });
 

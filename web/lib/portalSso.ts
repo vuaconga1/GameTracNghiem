@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from 'jose';
 
 import { prisma } from './db';
 import { hashPassword } from './auth';
+import { findUserByUsername } from './findUserByUsername';
 import type { SessionPayload } from './session';
 import { normalizeUserRole } from './userRoles';
 
@@ -87,7 +88,7 @@ export async function upsertPortalStudent(claims: PortalSsoClaims): Promise<Sess
     throw Object.assign(new Error('Token SSO thiếu sid hoặc pwd'), { status: 400 });
   }
 
-  const existing = await prisma.user.findUnique({ where: { username } });
+  const existing = await findUserByUsername(username);
   if (existing?.role === 'admin') {
     throw Object.assign(new Error('Không thể đăng nhập SSO vào tài khoản quản trị'), {
       status: 403,

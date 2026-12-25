@@ -4,7 +4,7 @@ const requireAdminOrTeacher = vi.fn();
 const verifyPassword = vi.fn();
 const hashPassword = vi.fn();
 const userFindFirst = vi.fn();
-const userFindUnique = vi.fn();
+const userFindMany = vi.fn();
 const userUpdate = vi.fn();
 const setSessionCookie = vi.fn();
 
@@ -18,7 +18,7 @@ vi.mock('@/lib/db', () => ({
   prisma: {
     user: {
       findFirst: (...args: unknown[]) => userFindFirst(...args),
-      findUnique: (...args: unknown[]) => userFindUnique(...args),
+      findMany: (...args: unknown[]) => userFindMany(...args),
       update: (...args: unknown[]) => userUpdate(...args),
     },
   },
@@ -58,7 +58,7 @@ describe('PATCH /api/admin/account', () => {
     });
     verifyPassword.mockResolvedValue(true);
     hashPassword.mockResolvedValue('new-hash');
-    userFindUnique.mockResolvedValue(null);
+    userFindMany.mockResolvedValue([]);
     userUpdate.mockResolvedValue({
       id: 'teacher-1',
       username: 'gv.mai',
@@ -127,7 +127,7 @@ describe('PATCH /api/admin/account', () => {
   });
 
   it('rejects taken username', async () => {
-    userFindUnique.mockResolvedValue({ id: 'other-user' });
+    userFindMany.mockResolvedValue([{ id: 'other-user', username: 'taken' }]);
     const res = await PATCH(
       patchBody({
         currentPassword: 'cu',

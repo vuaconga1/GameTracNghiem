@@ -2,6 +2,7 @@ import { hashPassword, requireAdmin } from '@/lib/auth';
 import { adminErrorResponse } from '@/lib/admin/http';
 import { notArchived } from '@/lib/admin/notArchived';
 import { prisma } from '@/lib/db';
+import { findUserByUsername } from '@/lib/findUserByUsername';
 import { parseUserRoleInput } from '@/lib/userRoles';
 
 export async function GET() {
@@ -40,7 +41,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const existing = await prisma.user.findUnique({ where: { username } });
+    const existing = await findUserByUsername(username);
+    if (existing && !existing.archivedAt) {
+      return Response.json({ success: false, message: 'Username đã tồn tại' }, { status: 400 });
+    }
     if (existing?.archivedAt) {
       const passwordHash = await hashPassword(password);
       const item = await prisma.user.update({

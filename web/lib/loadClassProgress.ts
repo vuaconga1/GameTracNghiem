@@ -1,10 +1,20 @@
 import { prisma } from '@/lib/db';
 import {
+  assignmentDisplayTitle,
   computeAssignmentProgress,
+  computeMultiGameAssignmentProgress,
   courseKeysForAssignment,
+  gameLabelForKey,
   type ExperienceGrantSnapshot,
 } from '@/lib/classHomework';
 import { notArchived } from '@/lib/admin/notArchived';
+import {
+  loadHomeworkContentIndex,
+  loadHomeworkCourses,
+  questionCountForGameSkill,
+  resolveHomeworkPlayTarget,
+  totalQuestionsForTarget,
+} from '@/lib/homeworkContent';
 
 type MemberUser = {
   id: string;
@@ -59,21 +69,21 @@ export async function loadClassProgress(classId: string) {
 
   const userIds = memberUsers.map((u) => u.id);
   const courseIds = [...new Set(assignmentRows.map((a) => a.courseId))];
+  const [contentIndex, courses] = await Promise.all([
+    loadHomeworkContentIndex(courseIds),
+    loadHomeworkCourses(courseIds),
+  ]);
+  const courseById = new Map(courses.map((course) => [course.id, course]));
 
-  const questionCounts = await prisma.question.groupBy({
-    by: ['courseId', 'game'],
-    where: {
-      courseId: { in: courseIds },
-      active: true,
-      archivedAt: null,
-    },
-    _count: { _all: true },
+  const resolved = assignmentRows.map((assignment) => {
+    const course = courseById.get(assignment.courseId);
+    const target = resolveHomeworkPlayTarget(assignment, course, contentIndex);
+    return { assignment, target };
   });
 
-  const questionCountMap = new Map<string, number>();
-  for (const row of questionCounts) {
-    questionCountMap.set(`${row.courseId}|${row.game}`, row._count._all);
-  }
+  const grantGames = [
+    ...new Set(resolved.flatMap(({ target }) => target.gameKeys).filter(Boolean)),
+  ];
 
   const courseKeySet = new Set<string>();
   for (const assignment of assignmentRows) {
@@ -82,44 +92,34 @@ export async function loadClassProgress(classId: string) {
     }
   }
 
-  const grants = await prisma.experienceGrant.findMany({
-    where: {
-      userId: { in: userIds },
-      course: { in: [...courseKeySet] },
-      game: { in: [...new Set(assignmentRows.map((a) => a.gameKey))] },
-    },
-    select: {
-      userId: true,
-      course: true,
-      game: true,
-      correctCount: true,
-      answeredCount: true,
-      createdAt: true,
-    },
-  });
-
-  const grantsByUserGame = new Map<string, ExperienceGrantSnapshot[]>();
-  for (const grant of grants) {
-    for (const assignment of assignmentRows) {
-      if (grant.game !== assignment.gameKey) continue;
-      const keys = courseKeysForAssignment(assignment.courseName, assignment.levelName);
-      if (!keys.includes(grant.course)) continue;
-      const mapKey = `${grant.userId}|${assignment.id}`;
-      const list = grantsByUserGame.get(mapKey) || [];
-      list.push({
-        correctCount: grant.correctCount,
-        answeredCount: grant.answeredCount,
-        createdAt: grant.createdAt,
-      });
-      grantsByUserGame.set(mapKey, list);
-    }
-  }
+  const grants = grantGames.length
+    ? await prisma.experienceGrant.findMany({
+        where: {
+          userId: { in: userIds },
+          course: { in: [...courseKeySet] },
+          game: { in: grantGames },
+        },
+        select: {
+          userId: true,
+          course: true,
+          game: true,
+          correctCount: true,
+          answeredCount: true,
+          createdAt: true,
+        },
+      })
+    : [];
 
   return {
     members: memberUsers,
-    assignments: assignmentRows.map((assignment) => {
-      const totalQuestions =
-        questionCountMap.get(`${assignment.courseId}|${assignment.gameKey}`) || 0;
+    assignments: resolved.map(({ assignment, target }) => {
+      const totalQuestions = totalQuestionsForTarget(
+        assignment.courseId,
+        target,
+        contentIndex
+      );
+      const gameLabel =
+        target.kind === 'skill' ? '' : assignment.gameLabel || gameLabelForKey(assignment.gameKey);
       return {
         id: assignment.id,
         courseId: assignment.courseId,
@@ -132,12 +132,46 @@ export async function loadClassProgress(classId: string) {
         deadlineAt: assignment.deadlineAt.toISOString(),
         createdAt: assignment.createdAt.toISOString(),
         totalQuestions,
+        displayTitle: assignmentDisplayTitle({
+          courseName: assignment.courseName,
+          gameLabel,
+          skillLabel: assignment.skillLabel,
+        }),
         rows: memberUsers.map((user) => {
-          const progress = computeAssignmentProgress({
-            grants: grantsByUserGame.get(`${user.id}|${assignment.id}`) || [],
-            totalQuestions,
-            deadlineAt: assignment.deadlineAt,
-          });
+          const keys = courseKeysForAssignment(assignment.courseName, assignment.levelName);
+          const grantsForGame = (gameKey: string): ExperienceGrantSnapshot[] =>
+            grants
+              .filter(
+                (grant) =>
+                  grant.userId === user.id &&
+                  grant.game === gameKey &&
+                  keys.includes(grant.course)
+              )
+              .map((grant) => ({
+                correctCount: grant.correctCount,
+                answeredCount: grant.answeredCount,
+                createdAt: grant.createdAt,
+              }));
+
+          const progress =
+            target.kind === 'skill'
+              ? computeMultiGameAssignmentProgress({
+                  games: target.gameKeys.map((gameKey) => ({
+                    grants: grantsForGame(gameKey),
+                    totalQuestions: questionCountForGameSkill(
+                      contentIndex,
+                      assignment.courseId,
+                      gameKey,
+                      target.skillId
+                    ),
+                  })),
+                  deadlineAt: assignment.deadlineAt,
+                })
+              : computeAssignmentProgress({
+                  grants: grantsForGame(assignment.gameKey),
+                  totalQuestions,
+                  deadlineAt: assignment.deadlineAt,
+                });
           return {
             userId: user.id,
             displayName: user.displayName,

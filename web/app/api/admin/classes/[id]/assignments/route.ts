@@ -7,7 +7,12 @@ import {
   skillLabelForId,
 } from '@/lib/classHomework';
 import { ALL_GAME_KEYS } from '@/lib/gameCatalog';
-import { isSkillId } from '@/lib/skillCatalog';
+import {
+  gameHasPlayableContent,
+  loadHomeworkContentIndex,
+  playableGameKeysForSkill,
+} from '@/lib/homeworkContent';
+import { isSkillId, type SkillId } from '@/lib/skillCatalog';
 import { recordTeacherHomeworkAssigned } from '@/lib/teacherAudit';
 import { parseHoChiMinhDateTime } from '@/lib/vnDateTime';
 import { prisma } from '@/lib/db';
@@ -50,6 +55,13 @@ export async function POST(req: Request, { params }: Params) {
       skillLabel: string | null;
     }> = [];
 
+    const parsedItems: Array<{
+      courseId: string;
+      gameKey: string;
+      skillId: SkillId | null;
+      deadlineAt: Date;
+    }> = [];
+
     for (const item of rawItems) {
       const courseId = String(item.courseId || '').trim();
       const gameKey = String(item.gameKey || '').trim();
@@ -57,26 +69,44 @@ export async function POST(req: Request, { params }: Params) {
       const skillId = skillRaw && isSkillId(skillRaw) ? skillRaw : null;
       const deadlineAt = parseHoChiMinhDateTime(item.deadlineAt);
 
-      if (!courseId || !gameKey || !deadlineAt) {
+      if (!courseId || !deadlineAt || (!gameKey && !skillId)) {
         return Response.json(
           {
             success: false,
-            message: 'Mỗi bài tập cần khóa học, game và hạn nộp (giờ Việt Nam)',
+            message: 'Mỗi bài tập cần khóa học, phần hoặc game, và hạn nộp (giờ Việt Nam)',
           },
           { status: 400 }
         );
       }
-      if (!ALL_GAME_KEYS.includes(gameKey)) {
+      if (gameKey && !ALL_GAME_KEYS.includes(gameKey)) {
         return Response.json(
           { success: false, message: `Game không hợp lệ: ${gameKey}` },
           { status: 400 }
         );
       }
 
-      const course = await prisma.course.findFirst({
-        where: { id: courseId, ...notArchived },
-        select: { id: true, name: true, levelName: true },
-      });
+      parsedItems.push({ courseId, gameKey, skillId, deadlineAt });
+    }
+
+    const courseIds = [...new Set(parsedItems.map((item) => item.courseId))];
+    const [courses, index] = await Promise.all([
+      prisma.course.findMany({
+        where: { id: { in: courseIds }, ...notArchived },
+        select: {
+          id: true,
+          name: true,
+          levelName: true,
+          enabledGames: true,
+          enabledSkills: true,
+          gameSkills: true,
+        },
+      }),
+      loadHomeworkContentIndex(courseIds),
+    ]);
+    const courseById = new Map(courses.map((course) => [course.id, course]));
+
+    for (const item of parsedItems) {
+      const course = courseById.get(item.courseId);
       if (!course) {
         return Response.json(
           { success: false, message: 'Không tìm thấy khóa/unit' },
@@ -84,15 +114,38 @@ export async function POST(req: Request, { params }: Params) {
         );
       }
 
+      if (item.gameKey) {
+        if (!gameHasPlayableContent(course, item.gameKey, item.skillId, index)) {
+          return Response.json(
+            {
+              success: false,
+              message: `Game không có nội dung trong unit này: ${gameLabelForKey(item.gameKey)}`,
+            },
+            { status: 400 }
+          );
+        }
+      } else if (
+        !item.skillId ||
+        playableGameKeysForSkill(course, item.skillId, index).length === 0
+      ) {
+        return Response.json(
+          {
+            success: false,
+            message: 'Phần đã chọn chưa có game nào để giao',
+          },
+          { status: 400 }
+        );
+      }
+
       prepared.push({
         courseId: course.id,
-        gameKey,
-        skillId,
-        deadlineAt,
+        gameKey: item.gameKey,
+        skillId: item.skillId,
+        deadlineAt: item.deadlineAt,
         levelName: course.levelName,
         courseName: course.name,
-        gameLabel: gameLabelForKey(gameKey),
-        skillLabel: skillLabelForId(skillId),
+        gameLabel: item.gameKey ? gameLabelForKey(item.gameKey) : '',
+        skillLabel: skillLabelForId(item.skillId),
       });
     }
 

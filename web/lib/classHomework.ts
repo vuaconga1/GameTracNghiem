@@ -42,22 +42,96 @@ export function assignmentDisplayTitle(params: {
   skillLabel?: string | null;
 }): string {
   const skill = String(params.skillLabel || '').trim();
-  if (skill) return `${params.courseName} → ${skill} · ${params.gameLabel}`;
-  return `${params.courseName} → ${params.gameLabel}`;
+  const game = String(params.gameLabel || '').trim();
+  if (skill && game) return `${params.courseName} → ${skill} · ${game}`;
+  if (skill) return `${params.courseName} → ${skill}`;
+  return `${params.courseName} → ${game}`;
 }
 
 export function homeworkPlayHref(params: {
   courseId: string;
-  gameKey: string;
+  gameKey?: string | null;
   skillId?: string | null;
 }): string | null {
-  const slug = gameSlugForKey(params.gameKey);
+  const gameKey = String(params.gameKey || '').trim();
+  if (!gameKey) {
+    if (params.skillId && isSkillId(params.skillId)) {
+      return `/courses/${params.courseId}?skill=${params.skillId}`;
+    }
+    return `/courses/${params.courseId}`;
+  }
+  const slug = gameSlugForKey(gameKey);
   if (!slug) return null;
   const base = `/games/${slug}/${params.courseId}`;
   if (params.skillId && isSkillId(params.skillId)) {
     return `${base}?skill=${params.skillId as SkillId}`;
   }
   return base;
+}
+
+/** Whole-skill homework is done only after every playable game in that skill is attempted. */
+export function computeMultiGameAssignmentProgress(params: {
+  games: Array<{
+    grants: ExperienceGrantSnapshot[];
+    totalQuestions: number;
+  }>;
+  deadlineAt: Date;
+}): AssignmentProgressRow {
+  if (!params.games.length) {
+    return computeAssignmentProgress({
+      grants: [],
+      totalQuestions: 0,
+      deadlineAt: params.deadlineAt,
+    });
+  }
+
+  const perGame = params.games.map((game) =>
+    computeAssignmentProgress({
+      grants: game.grants,
+      totalQuestions: game.totalQuestions,
+      deadlineAt: params.deadlineAt,
+    })
+  );
+  const totalQuestions = perGame.reduce((sum, row) => sum + row.totalQuestions, 0);
+  const attemptCount = perGame.reduce((sum, row) => sum + row.attemptCount, 0);
+
+  if (perGame.some((row) => row.status !== 'done')) {
+    return {
+      status: 'pending',
+      statusLabel: 'Chưa làm',
+      correctCount: null,
+      totalQuestions,
+      correctDisplay: '—',
+      scoreOutOf10: null,
+      scoreDisplay: '—',
+      attemptCount,
+      submittedAt: null,
+      submittedAtDisplay: '—',
+      isLate: null,
+    };
+  }
+
+  const correctCount = perGame.reduce((sum, row) => sum + (row.correctCount || 0), 0);
+  const submittedAt = perGame
+    .map((row) => row.submittedAt)
+    .filter((value): value is Date => Boolean(value))
+    .sort((a, b) => b.getTime() - a.getTime())[0]!;
+  const score = scoreOutOf10(correctCount, totalQuestions || 1);
+  const isLate = submittedAt.getTime() > params.deadlineAt.getTime();
+
+  return {
+    status: 'done',
+    statusLabel: 'Đã làm',
+    correctCount,
+    totalQuestions,
+    correctDisplay: `${correctCount}/${totalQuestions}`,
+    scoreOutOf10: score,
+    scoreDisplay: Number.isInteger(score) ? String(score) : score.toFixed(1),
+    attemptCount,
+    submittedAt,
+    submittedAtDisplay: formatVnDateTime(submittedAt),
+    isLate,
+  };
 }
 
 export function scoreOutOf10(correctCount: number, totalQuestions: number): number {
