@@ -177,8 +177,6 @@ export async function GET() {
         gameLabel,
         skillLabel: assignment.skillLabel,
       });
-      const completedQuestions =
-        progress.status === 'done' ? progress.correctCount || 0 : 0;
       incomplete.push({
         assignmentId: assignment.id,
         classId: assignment.classId,
@@ -203,7 +201,7 @@ export async function GET() {
         iconClass: visual.iconClass,
         activityAttr: visual.activityAttr,
         skillAttr: visual.skillAttr,
-        completedQuestions,
+        completedQuestions: 0,
         totalQuestions: progress.totalQuestions,
         isOverdue: Date.now() > assignment.deadlineAt.getTime(),
       });
