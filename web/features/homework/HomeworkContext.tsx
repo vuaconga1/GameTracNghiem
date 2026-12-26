@@ -10,6 +10,11 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 
+import {
+  consumeHomeworkPopupOnLogin,
+  hasHomeworkPopupOnLogin,
+} from './homeworkLoginPopup';
+
 export const HOMEWORK_REFRESH_EVENT = 'homework:refresh';
 
 export type HomeworkInboxItem = {
@@ -96,6 +101,13 @@ export function HomeworkProvider({
   useEffect(() => {
     void refresh();
   }, [refresh, pathname]);
+
+  useEffect(() => {
+    if (!enabled || loading) return;
+    if (!hasHomeworkPopupOnLogin()) return;
+    consumeHomeworkPopupOnLogin();
+    if (items.length > 0) setOpen(true);
+  }, [enabled, loading, items.length]);
 
   useEffect(() => {
     if (!enabled) return;

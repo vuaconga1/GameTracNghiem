@@ -26,7 +26,9 @@ export async function GET(req: Request) {
 
     const session = await upsertPortalStudent(verified.claims);
     await setSessionCookie(session);
-    return redirectTo(req, homeHrefForRole(normalizeUserRole(session.role)));
+    const home = homeHrefForRole(normalizeUserRole(session.role));
+    const join = home.includes('?') ? '&' : '?';
+    return redirectTo(req, `${home}${join}homeworkPopup=1`);
   } catch (err) {
     const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 500;
     if (status === 403) {

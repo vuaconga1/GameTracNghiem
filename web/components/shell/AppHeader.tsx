@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { useHomework } from '@/features/homework/HomeworkContext';
+import { clearHomeworkPopupOnLogin } from '@/features/homework/homeworkLoginPopup';
 import { useTour } from '@/features/tour/TourProvider';
 
 import { useSidebar } from './SidebarContext';
@@ -39,6 +40,7 @@ export function AppHeader({
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
+      clearHomeworkPopupOnLogin();
       router.push('/login');
       router.refresh();
     }

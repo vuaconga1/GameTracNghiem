@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { markHomeworkPopupOnLogin } from '@/features/homework/homeworkLoginPopup';
 
 type LoginFormProps = {
   next?: string;
@@ -42,6 +43,7 @@ export function LoginForm({ next, initialError }: LoginFormProps) {
         return;
       }
 
+      markHomeworkPopupOnLogin();
       router.push(next || data.homePath || '/');
       router.refresh();
     } catch {
