@@ -22,7 +22,9 @@ vi.mock('@/features/tour/TourProvider', () => ({
 import { AppHeader } from './AppHeader';
 import { SidebarProvider } from './SidebarContext';
 
-function renderHeader(props: { isAdmin?: boolean; isAuthenticated?: boolean } = {}) {
+function renderHeader(
+  props: { isAdmin?: boolean; isAuthenticated?: boolean; showHomework?: boolean } = {},
+) {
   return renderToStaticMarkup(
     createElement(
       I18nProvider,
@@ -58,5 +60,14 @@ describe('AppHeader', () => {
     expect(html).toContain('Đăng nhập');
     expect(html).not.toContain('href="/leaderboard"');
     expect(html).not.toContain('Đăng xuất');
+  });
+
+  it('shows homework to the left of the guide button for students', () => {
+    const html = renderHeader({ showHomework: true });
+    const homeworkAt = html.indexOf('Bài tập về nhà');
+    const guideAt = html.indexOf('Hiện hướng dẫn');
+
+    expect(homeworkAt).toBeGreaterThan(-1);
+    expect(guideAt).toBeGreaterThan(homeworkAt);
   });
 });

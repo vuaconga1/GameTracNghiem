@@ -13,7 +13,8 @@ import { GuestFormGateModal } from './GuestFormGateModal';
 import { Sidebar } from './Sidebar';
 import { useSidebar } from './SidebarContext';
 import { TourProvider } from '@/features/tour/TourProvider';
-import { HomeworkPopup } from '@/features/homework/HomeworkPopup';
+import { HomeworkProvider } from '@/features/homework/HomeworkContext';
+import { HomeworkPanel } from '@/features/homework/HomeworkPanel';
 
 type MainShellProps = {
   displayName?: string;
@@ -201,30 +202,35 @@ export function MainShell({
     );
   }
 
+  const homeworkEnabled = showHomeworkPopup && isAuthenticated;
+
   return (
     <PlayerProvider kind={isAuthenticated ? 'authenticated' : 'guest'}>
       <TourProvider>
-        <AppShell
-          layout={
-            isCoursePage
-              ? 'course'
-              : isGamePage || isLeaderboard || isLogistics || isSpeaking
-                ? 'game'
-                : 'index'
-          }
-          sidebar={sidebar}
-          header={
-            <AppHeader
-              isAuthenticated={isAuthenticated}
-              isAdmin={isAdmin}
-              showMenu={Boolean(sidebar)}
-            />
-          }
-        >
-          {children}
-        </AppShell>
-        <GuestFormGateModal isGuest={!isAuthenticated} />
-        <HomeworkPopup enabled={showHomeworkPopup && isAuthenticated} />
+        <HomeworkProvider enabled={homeworkEnabled}>
+          <AppShell
+            layout={
+              isCoursePage
+                ? 'course'
+                : isGamePage || isLeaderboard || isLogistics || isSpeaking
+                  ? 'game'
+                  : 'index'
+            }
+            sidebar={sidebar}
+            header={
+              <AppHeader
+                isAuthenticated={isAuthenticated}
+                isAdmin={isAdmin}
+                showMenu={Boolean(sidebar)}
+                showHomework={homeworkEnabled}
+              />
+            }
+          >
+            {children}
+          </AppShell>
+          <GuestFormGateModal isGuest={!isAuthenticated} />
+          <HomeworkPanel />
+        </HomeworkProvider>
       </TourProvider>
     </PlayerProvider>
   );

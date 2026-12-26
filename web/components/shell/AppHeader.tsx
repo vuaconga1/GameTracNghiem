@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { useHomework } from '@/features/homework/HomeworkContext';
 import { useTour } from '@/features/tour/TourProvider';
 
 import { useSidebar } from './SidebarContext';
@@ -14,18 +15,22 @@ type AppHeaderProps = {
   isAuthenticated?: boolean;
   isAdmin?: boolean;
   showMenu?: boolean;
+  showHomework?: boolean;
 };
 
 export function AppHeader({
   isAuthenticated = true,
   isAdmin = false,
   showMenu = true,
+  showHomework = false,
 }: AppHeaderProps) {
   const router = useRouter();
   const { open, toggle } = useSidebar();
   const { t } = useI18n();
   const { startTourGuide, hasTour } = useTour();
+  const homework = useHomework();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const homeworkVisible = showHomework;
 
   async function handleLogout() {
     if (isLoggingOut) return;
@@ -57,6 +62,29 @@ export function AppHeader({
       </div>
 
       <div className="header-actions">
+        {homeworkVisible ? (
+          <button
+            type="button"
+            className="action-item action-item-homework"
+            data-tour="homework-inbox"
+            title={t('common.homework')}
+            aria-label={
+              homework.count > 0
+                ? t('homework.badge', { count: homework.count })
+                : t('common.homework')
+            }
+            aria-expanded={homework.open}
+            onClick={() => homework.setOpen(!homework.open)}
+          >
+            <i className="fas fa-book-open" aria-hidden="true" />
+            {homework.count > 0 ? (
+              <span className="homework-count-badge" aria-hidden="true">
+                {homework.count > 99 ? '99+' : homework.count}
+              </span>
+            ) : null}
+            <span>{t('common.homework')}</span>
+          </button>
+        ) : null}
         {hasTour ? (
           <button
             type="button"

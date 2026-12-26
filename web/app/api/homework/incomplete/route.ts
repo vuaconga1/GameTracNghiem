@@ -7,6 +7,7 @@ import {
   computeAssignmentProgress,
   computeMultiGameAssignmentProgress,
   courseKeysForAssignment,
+  homeworkCardVisual,
   homeworkPlayHref,
   parseHomeworkActivityKey,
   type ExperienceGrantSnapshot,
@@ -170,6 +171,14 @@ export async function GET() {
       if (!href) continue;
 
       const gameLabel = completion.kind === 'skill' ? '' : assignment.gameLabel;
+      const visual = homeworkCardVisual({
+        gameKey: hrefTarget.gameKey || assignment.gameKey,
+        skillId: hrefTarget.skillId || assignment.skillId,
+        gameLabel,
+        skillLabel: assignment.skillLabel,
+      });
+      const completedQuestions =
+        progress.status === 'done' ? progress.correctCount || 0 : 0;
       incomplete.push({
         assignmentId: assignment.id,
         classId: assignment.classId,
@@ -179,13 +188,24 @@ export async function GET() {
           gameLabel,
           skillLabel: assignment.skillLabel,
         }),
+        courseId: assignment.courseId,
         courseName: assignment.courseName,
+        gameKey: parseHomeworkActivityKey(hrefTarget.gameKey || assignment.gameKey).gameKey,
         gameLabel,
+        skillId: hrefTarget.skillId || assignment.skillId,
         skillLabel: assignment.skillLabel,
         levelName: assignment.levelName,
         deadlineAt: assignment.deadlineAt.toISOString(),
         deadlineDisplay: formatVnDateTime(assignment.deadlineAt),
         href,
+        cardLabel: visual.cardLabel,
+        icon: visual.icon,
+        iconClass: visual.iconClass,
+        activityAttr: visual.activityAttr,
+        skillAttr: visual.skillAttr,
+        completedQuestions,
+        totalQuestions: progress.totalQuestions,
+        isOverdue: Date.now() > assignment.deadlineAt.getTime(),
       });
     }
 

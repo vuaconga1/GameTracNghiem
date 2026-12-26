@@ -47,6 +47,18 @@ const en: Messages = {
     pointsEarned: '{points} points',
     of: 'of',
     you: 'You',
+    homework: 'Homework',
+  },
+  homework: {
+    title: 'Homework',
+    empty: 'You have no unfinished homework.',
+    loading: 'Loading homework...',
+    remaining: '{count} unfinished',
+    deadline: 'Due',
+    overdue: 'Overdue',
+    play: 'Start',
+    close: 'Close',
+    badge: '{count} unfinished homework items',
   },
   tour: {
     showGuide: 'Show guide',

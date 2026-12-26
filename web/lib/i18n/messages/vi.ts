@@ -47,6 +47,18 @@ const vi: Messages = {
     pointsEarned: '{points} điểm',
     of: '/',
     you: 'Bạn',
+    homework: 'Bài tập về nhà',
+  },
+  homework: {
+    title: 'Bài tập về nhà',
+    empty: 'Bạn không còn bài tập chưa làm.',
+    loading: 'Đang tải bài tập...',
+    remaining: 'Còn {count} bài chưa làm',
+    deadline: 'Hạn nộp',
+    overdue: 'Quá hạn',
+    play: 'Làm bài',
+    close: 'Đóng',
+    badge: '{count} bài tập chưa làm',
   },
   tour: {
     showGuide: 'Hiện hướng dẫn',

@@ -3565,6 +3565,10 @@
         display: none;
       }
 
+      .action-item .homework-count-badge {
+        display: inline-flex;
+      }
+
       .action-item {
         padding: 8px 12px;
         min-width: 44px;
@@ -5095,7 +5099,38 @@ button.speaking-hub-companion-change.activity-progress {
     transform: none;
   }
 }
-/* Homework incomplete popup (student) */
+/* Homework inbox (student) */
+.action-item-homework {
+  position: relative;
+}
+
+.action-item-homework > span:last-child {
+  max-width: 5.6em;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.action-item .homework-count-badge {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px rgba(13, 43, 110, 0.85);
+}
+
 .homework-popup-backdrop {
   position: fixed;
   inset: 0;
@@ -5119,6 +5154,10 @@ button.speaking-hub-companion-change.activity-progress {
   box-shadow: 0 20px 60px rgba(10, 20, 53, 0.28);
 }
 
+.homework-inbox {
+  width: min(100%, 640px);
+}
+
 .homework-popup-close {
   position: absolute;
   top: 10px;
@@ -5136,65 +5175,59 @@ button.speaking-hub-companion-change.activity-progress {
 }
 
 .homework-popup h2 {
-  margin: 0 36px 16px 0;
-  color: #0f1c3f;
+  margin: 0 0 8px;
+  padding: 0 36px;
+  color: #000000;
   font-size: 20px;
+  font-weight: 800;
   line-height: 1.35;
+  text-align: center;
 }
 
-.homework-popup-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.homework-inbox-status {
+  margin: 0 0 14px;
+  color: #5f6980;
+  font-size: 14px;
+}
+
+.homework-inbox-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.homework-popup-list li {
+.homework-inbox-card {
+  text-decoration: none;
+  color: inherit;
+}
+
+.homework-inbox-card-main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid #e4eaf3;
-  border-radius: 12px;
-  background: #f8fafc;
-}
-
-.homework-popup-item-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 14px;
+  width: 100%;
   min-width: 0;
 }
 
-.homework-popup-item-text strong {
-  color: #0f1c3f;
-  font-size: 15px;
+.homework-inbox-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
-.homework-popup-item-text span {
+.homework-inbox-meta,
+.homework-inbox-deadline {
   color: #5f6980;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
-.homework-popup-action {
-  flex-shrink: 0;
-  min-height: 42px;
-  padding: 8px 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: #1f4fd6;
-  color: #ffffff;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.homework-popup-action:hover {
-  background: #183fb0;
+.homework-inbox-deadline,
+.homework-inbox-deadline.is-overdue {
+  color: #15803d;
 }
 
 @media (max-width: 560px) {
@@ -5202,12 +5235,7 @@ button.speaking-hub-companion-change.activity-progress {
     padding-top: 24px;
   }
 
-  .homework-popup-list li {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .homework-popup-action {
-    width: 100%;
+  .homework-inbox-card-main {
+    align-items: flex-start;
   }
 }

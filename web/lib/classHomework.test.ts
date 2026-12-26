@@ -4,6 +4,7 @@ import {
   assignmentDisplayTitle,
   computeAssignmentProgress,
   computeMultiGameAssignmentProgress,
+  homeworkCardVisual,
   homeworkPlayHref,
   pickBestGrant,
   scoreOutOf10,
@@ -148,6 +149,38 @@ describe('classHomework links/labels', () => {
     expect(homeworkPlayHref({ courseId: 'c1', skillId: 'writing' })).toBe(
       '/courses/c1?skill=writing'
     );
+  });
+
+  it('matches grammar homework cards to the unit grammar game card', () => {
+    expect(
+      homeworkCardVisual({
+        gameKey: 'grammar',
+        skillId: 'writing',
+        gameLabel: 'Ngữ pháp',
+        skillLabel: 'Viết',
+      })
+    ).toEqual({
+      cardLabel: 'Ngữ pháp',
+      icon: 'fas fa-book-open',
+      iconClass: 'grammar',
+      activityAttr: 'grammar',
+      skillAttr: 'writing',
+    });
+  });
+
+  it('uses the skill card when homework is assigned for a whole skill', () => {
+    expect(
+      homeworkCardVisual({
+        gameKey: '',
+        skillId: 'writing',
+        gameLabel: '',
+        skillLabel: 'Viết',
+      })
+    ).toMatchObject({
+      cardLabel: 'Viết',
+      iconClass: 'skill-writing',
+      skillAttr: 'writing',
+    });
   });
 
   it('formats assignment titles', () => {

@@ -1588,6 +1588,10 @@ a.btn-secondary:hover {
     display: none;
   }
 
+  .header-actions .homework-count-badge {
+    display: inline-flex;
+  }
+
   .header-actions .action-item {
     padding: 8px 12px;
     min-width: 44px;

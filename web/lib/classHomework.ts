@@ -66,6 +66,58 @@ export function skillLabelForId(skillId: string | null | undefined): string | nu
   return SKILL_CATALOG.find((skill) => skill.id === skillId)?.shortLabel || skillId;
 }
 
+export type HomeworkCardVisual = {
+  cardLabel: string;
+  icon: string;
+  iconClass: string;
+  activityAttr: string;
+  skillAttr: string | null;
+};
+
+/** Icon, label and hover key so homework inbox cards match unit game cards. */
+export function homeworkCardVisual(params: {
+  gameKey?: string | null;
+  skillId?: string | null;
+  gameLabel?: string | null;
+  skillLabel?: string | null;
+}): HomeworkCardVisual {
+  const parsed = parseHomeworkActivityKey(params.gameKey);
+  const game = GAME_CATALOG.find((item) => item.key === parsed.gameKey);
+  const skillId = params.skillId && isSkillId(params.skillId) ? params.skillId : null;
+
+  if (game) {
+    return {
+      cardLabel: String(params.gameLabel || '').trim() || game.label,
+      icon: game.icon,
+      iconClass: game.iconClass,
+      activityAttr: game.iconClass,
+      skillAttr: skillId,
+    };
+  }
+
+  const skill = skillId ? SKILL_CATALOG.find((item) => item.id === skillId) : undefined;
+  if (skill) {
+    return {
+      cardLabel: String(params.skillLabel || '').trim() || skill.label,
+      icon: skill.icon,
+      iconClass: skill.iconClass,
+      activityAttr: '',
+      skillAttr: skill.id,
+    };
+  }
+
+  return {
+    cardLabel:
+      String(params.gameLabel || '').trim() ||
+      String(params.skillLabel || '').trim() ||
+      'Bài tập',
+    icon: 'fas fa-book',
+    iconClass: 'grammar',
+    activityAttr: '',
+    skillAttr: null,
+  };
+}
+
 export function assignmentDisplayTitle(params: {
   courseName: string;
   gameLabel: string;

@@ -1,3 +1,4 @@
+import { notifyHomeworkRefresh } from '@/features/homework/HomeworkContext';
 import type { PlayerDescriptor } from '@/lib/player/types';
 
 export type CompleteSessionResult = {
@@ -34,7 +35,9 @@ export async function completePlaySessionExperience(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ playSessionId: id }),
   });
-  return res.json();
+  const result = (await res.json()) as CompleteSessionResult;
+  if (result?.success) notifyHomeworkRefresh();
+  return result;
 }
 
 export function isSubsetFullyGraded(
